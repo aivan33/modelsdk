@@ -1,0 +1,40 @@
+---
+description: Core development rules for ModelSDK
+globs:
+alwaysApply: true
+---
+
+# ModelSDK Development Rules
+
+## Architecture
+ModelSDK has three layers. Never mix concerns across layers.
+- Layer 1 (Parser): xlsx/Sheets → structural JSON + value extraction. Pure Python, deterministic, no LLM calls.
+- Layer 2 (Rules): structural JSON (+ values for accounting checks) → findings list. Pure Python heuristics, no LLM calls.
+- Layer 3 (LLM): structural JSON + values + findings + question → Claude API → explanation. Only in `explain` and `--ask` commands.
+
+## Python Style
+- Python 3.11+. Type hints on all function signatures.
+- No classes with inheritance. Use @dataclass for data structures, flat functions for logic.
+- Core data structures live in `models.py`: ModelStructure, RowInfo, SheetValues, Finding.
+- Entry points return data structures, not print to stdout. CLI layer handles formatting.
+- Each anomaly rule is a standalone function: `def check_X(structure: ModelStructure) -> list[Finding]`
+
+## Dependencies
+- openpyxl for xlsx reading (formulas + values via dual load)
+- click or typer for CLI
+- rich for terminal output (ASCII tables, colors)
+- difflib for fuzzy string matching (row label matching)
+- No pandas unless genuinely needed. Prefer plain dicts and dataclasses.
+
+## Testing
+- pytest for all tests. Fixtures are small xlsx files in tests/fixtures/.
+- Expected outputs in tests/expected/ as JSON.
+- Every anomaly rule must have a test that verifies it catches a known historical bug.
+- Value comparison tests must verify exact numerical correctness. Zero tolerance for wrong numbers.
+
+## What NOT to do
+- No LLM calls in Layer 1 or Layer 2. Ever.
+- No pass/fail scores, coverage metrics, or test suites. Findings only.
+- No speculative anomaly rules. Every rule must point to a real historical bug it would have caught.
+- No visual section detection for grouping. Use logical groups (dependency-graph-based).
+- Don't use row numbers as identity keys across versions. Use composite key: (sheet, label, parent_label).

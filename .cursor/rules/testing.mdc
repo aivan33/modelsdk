@@ -1,0 +1,28 @@
+---
+description: Testing conventions
+globs:
+  - tests/**/*.py
+alwaysApply: false
+---
+
+# Testing Rules
+
+## Fixtures
+- Small xlsx files in tests/fixtures/. 10-20 rows max per fixture. Isolate the formula pattern each test needs.
+- Don't use full client models as test fixtures. Create minimal synthetic files.
+- For value comparison tests: hardcode expected values in the test, don't rely on openpyxl data_only reading them back from programmatically generated fixtures.
+
+## Test Structure
+- One test file per module: test_extractor.py, test_templates.py, test_dependencies.py, test_groups.py, test_rules.py, test_compare.py, test_differ.py.
+- Use pytest. Parametrize where multiple formula patterns need the same test logic.
+- Name tests after what they verify: test_monotonicity_catches_offset_jump, not test_rule_2.
+
+## Validation Criteria
+- Parser: deterministic output. Same input → same JSON. Run twice, diff, expect zero changes.
+- Rules: every bug from the historical Bug Catalog must appear as a finding. False positive rate <20%.
+- Compare: every delta must match manual calculation. Zero tolerance.
+- Runtime: parse + check < 10 seconds for any model up to 1000 rows × 84 periods.
+
+## CI
+- pytest + mypy --strict + ruff on every push.
+- Tests must pass before merging any agent's work.

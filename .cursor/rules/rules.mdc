@@ -1,0 +1,44 @@
+---
+description: Anomaly detection rules conventions
+globs:
+  - src/modelsdk/rules/**/*.py
+alwaysApply: false
+---
+
+# Anomaly Rules
+
+## Structure
+- Each rule is one file, one function: `def check_X(structure: ModelStructure) -> list[Finding]`
+- Finding dataclass: {rule, sheet, row, col, expected, actual, severity, message}
+- Rules are independent. Each can run or skip individually.
+- No LLM calls. Pure Python pattern matching.
+
+## The Four Rules
+
+### Rule 1: Template Inconsistency
+- Operates on LOGICAL GROUPS, not visual sections.
+- For each group (rows sharing a source ref), compare formula templates. Flag outliers.
+- This subsumes scenario switch gaps: if one row wraps in IF($D$2=...) and a sibling doesn't, their templates differ.
+- Historical bugs: PF row 675 (no scenario switch) vs row 732 (has switch) — both ref RI:53. BS33 custom formula vs BS32/BS34 direct PF refs.
+
+### Rule 2: Column Monotonicity
+- For each row, verify relative col refs increment by exactly 1 moving right. Flag jumps ≠ 1.
+- Historical bugs: 67+ offset bugs across GoodBag versions.
+
+### Rule 3: Roll-Forward Completeness
+- Detect Opening + movements = Closing pattern. Verify Closing sums all movement rows.
+- Historical bug: PF row 802 missing conversion row 801.
+
+### Rule 4: SUMIF Range Coverage
+- For each SUMIF/SUMPRODUCT, extract range. Find rows outside range with matching criteria. Flag.
+- Historical bug: PF rows 370-371 range didn't cover rows 353-355.
+
+### Future rules (add when motivated by real bugs)
+- Accounting constraint violations: negative asset values, BS check (Assets ≠ E+L), RE reconciliation.
+- Forward reference beyond model boundary.
+- Cross-statement double-count detection.
+
+## Ignore Mechanism
+- Three levels: permanent (row-level), version-scoped (expires on new version), rule-level disable.
+- Version-scoped ignores re-surface on new versions with annotation. Analyst must re-ignore consciously.
+- Stored in ~/.modelsdk/models/{name}/ignore.json
